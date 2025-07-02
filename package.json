@@ -1,8 +1,8 @@
 {
-  "name": "hash-compare-medical-images",
-  "version": "1.5.0",
-  "description": "",
-  "main": "index.js",
+  "name": "eucaim-image-duplication-check-tool",
+  "version": "1.0.0",
+  "description": "A fast, robust CLI tool for detecting duplicate DICOM files (including images, PDFs, SRs, RT Structure Sets, and waveforms) in one or more folders. Supports large datasets, LMDB-based indexing, and multiple operation modes for flexible workflows.",
+  "main": "findDuplicates.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "download-lmdb-prebuilds": "download-lmdb-prebuilds"
