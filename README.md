@@ -138,17 +138,17 @@ node findDuplicates.js /path/to/folder -cl
     ```
 - **Run the executable:**
     ```sh
-    ./dist/findDuplicates-macos /path/to/folder
+    ./dist/eucaim-image-duplication-check-tool-macos /path/to/folder
     # or 
-    findDuplicates-linux /path/to/folder
+    eucaim-image-duplication-check-tool-linux /path/to/folder
     # or
-    findDuplicates-win.exe /path/to/folder
+    eucaim-image-duplication-check-tool-win.exe /path/to/folder
     ```
     > **Note:**  
     > If you experience issues running the executable on Linux or macOS, ensure it is executable by running:
     > ```sh
-    > chmod +x ./findDuplicatesInFolder-linux
-    > chmod +x ./findDuplicatesInFolder-macos
+    > chmod +x ./eucaim-image-duplication-check-tool-linux
+    > chmod +x ./eucaim-image-duplication-check-tool-macos
     > ```
 
 | Option                | Description                                                                                   |
@@ -166,10 +166,10 @@ node findDuplicates.js /path/to/folder -cl
 
 ## 📂 Output Files
 
-- **duplicates.json**: List of duplicate groups (arrays of file paths)
+- **duplicates.json**: List of duplicate groups (arrays of file paths, one array per hash group)
 - **hashes.txt**: List of unique hashes (one per line)
-- **scan-errors.log**: Errors encountered during scanning
-- **memoryLog.csv**: Memory usage over time (if enabled)
+- **scan-errors.log**: Errors encountered during scanning (one error per line)
+- **memoryLog.csv**: Memory usage over time (if enabled, csv with [timelapse(s),RSS memory,Heap memory])
 
 ---
 
