@@ -1,0 +1,35 @@
+{
+  "name": "hash-compare-medical-images",
+  "version": "1.5.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "download-lmdb-prebuilds": "download-lmdb-prebuilds"
+  },
+  "keywords": ["Dicom", "radiology", "pixel data", "duplicate detection", "medical imaging", "hash", "SHA-256", "CLI tool", "file deduplication", "image analysis", "data integrity", "medical data"],
+  "author": "Miguel Chambel",
+  "license": "MIT",
+  "dependencies": {
+    "cli-progress": "^3.12.0",
+    "crypto": "^1.0.1",
+    "dicom-parser": "^1.8.21",
+    "fs-extra": "^11.3.0",
+    "lmdb": "^3.4.0",
+    "path": "^0.12.7"
+  },
+  "bin": {
+    "findDuplicates": "findDuplicates.js"
+  },
+  "pkg": {
+    "assets": [
+       "node_modules/lmdb/prebuilds/**/*"
+    ],
+    "targets": [ 
+      "node18-macos-x64",
+      "node18-linux-x64",
+      "node18-win-x64"
+    ],
+    "outputPath": "dist"
+  }
+}
