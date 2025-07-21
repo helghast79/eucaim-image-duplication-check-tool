@@ -5,16 +5,20 @@ const cliProgress = require('cli-progress')
 const os = require('os')
 const crypto = require('crypto')
 const dicomParser = require('dicom-parser')
+const prompts = require('@inquirer/prompts')
+const { select } = require('inquirer-select-pro')
 
 const isPkg = typeof process.pkg !== 'undefined'
 const baseDir = isPkg ? path.dirname(process.execPath) : __dirname
 let dbPath = null
 const { open } = require('lmdb')
 
+const version = '1.0.0' // Version of the tool, can be used for logging or display
+
 
 const validExtensions = ['.dcm', '.dicom']
 
-
+let db  // LMDB database instance, will be set in validateAndProcessInputs
 let mode = 'full' //full, scan, process
 let outputFile = null
 let folders = []
@@ -25,127 +29,83 @@ let memoryLogging = false
 let memoryUsageInterval = 30 // seconds
 let exportHashFilename = null
 
-for (let i = 2; i < process.argv.length; i++) {
-    const arg = process.argv[i]
+const interactiveMode = process.argv.length <= 2
 
-    if (arg === '-h' || arg === '--help') {
-        console.log(`
-Usage: ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} <folder1> [folder2 ...] [options]
 
-Options:
-  -f <outputfile>   Output file for duplicate groups (JSON, only in full/process mode)
-  -m <mode>         Mode: 'full', 'scan', or 'process' (default: full)
-  -d                Deep mode: scan all files, not just .dcm or .dicom
-  -db <dbPath>      Path to LMDB database directory (default: ./dicom_db)
-  -cl               Clean database if it exists
-  -ex <exportfile>	Export list of hashes to a text file (process mode only)
-  -mem <interval>   Memory usage logging interval in seconds (default: 30)
-  -h, --help        Show this help message
+//user is using the arg mode
+if(!interactiveMode){
 
-Examples:
-  ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} /data/dicoms -m scan
-  ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} /data/dicoms -f duplicates.json
-  ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} -m process -db ./dicom_db
-        `)
-        process.exit(0)
-    } else if (arg === '-f' && process.argv[i + 1]) {
-        outputFile = process.argv[i + 1]
-        i++
+    for (let i = 2; i < process.argv.length; i++) {
+        const arg = process.argv[i]
 
-    } else if (arg === '-ex' && process.argv[i + 1]) {
-        exportHashFilename = process.argv[i + 1]
-        i++
+        if (arg === '-h' || arg === '--help') {
+            console.log(`
+    Usage: ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} <folder1> [folder2 ...] [options]
 
-    } else if (arg === '-m') { // 'full', 'scan', 'process'
-        mode = process.argv[i + 1]
-        i++
+    Options:
+    -f <outputfile>   Output file for duplicate groups (JSON, only in full/process mode)
+    -m <mode>         Mode: 'full', 'scan', or 'process' (default: full)
+    -d                Deep mode: scan all files, not just .dcm or .dicom (only in full/scan mode)
+    -db <dbPath>      Path to LMDB database directory (default: ./dicom_db)
+    -cl               Clean database if it exists
+    -ex <exportfile>  Export list of hashes to a text file (only in full/process mode)
+    -mem <interval>   Memory usage logging interval in seconds (default: 30)
+    -h, --help        Show this help message
 
-    } else if (arg === '-d') {
-        deepMode = true
+    Examples:
+    ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} /data/dicoms -m scan
+    ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} /data/dicoms -f duplicates.json
+    ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} -m process -db ./dicom_db
+            `)
+            process.exit(0)
+        } else if (arg === '-f' && process.argv[i + 1]) {
+            outputFile = process.argv[i + 1]
+            i++
 
-    } else if (arg === '-db' && process.argv[i + 1]) { 
-        dbPath = path.resolve(process.argv[i + 1])
-        i++
-    
-    } else if (arg === '-mem' && process.argv[i + 1]) {
-        memoryLogging = true
-        if (isNaN(process.argv[i + 1]) || parseInt(process.argv[i + 1]) <= 0) {
-            console.error('Invalid memory usage interval. Must be a positive number.')
-            process.exit(1)
+        } else if (arg === '-ex' && process.argv[i + 1]) {
+            exportHashFilename = process.argv[i + 1]
+            i++
+
+        } else if (arg === '-m') { // 'full', 'scan', 'process'
+            mode = process.argv[i + 1]
+            i++
+
+        } else if (arg === '-d') {
+            deepMode = true
+
+        } else if (arg === '-db' && process.argv[i + 1]) { 
+            dbPath = path.resolve(process.argv[i + 1])
+            i++
+        
+        } else if (arg === '-mem' && process.argv[i + 1]) {
+            memoryLogging = true
+            if (isNaN(process.argv[i + 1]) || parseInt(process.argv[i + 1]) <= 0) {
+                console.error('Invalid memory usage interval. Must be a positive number.')
+                process.exit(1)
+            }
+            memoryUsageInterval = parseInt(process.argv[i + 1])
+            // Set memory usage interval in seconds
+            if (memoryUsageInterval < 5) {
+                console.warn('Memory usage interval is too short. Setting to 5 seconds.')
+                memoryUsageInterval = 5
+            } else if (memoryUsageInterval > 300) {
+                console.warn('Memory usage interval is too long. Setting to 300 seconds.')
+                memoryUsageInterval = 300
+            }
+            i++
+        
+        } else if (arg === '-cl') { 
+            cleanDb = true
+
+        } else if (!arg.startsWith('-')) {
+            folders.push(path.resolve(arg))
         }
-        memoryUsageInterval = parseInt(process.argv[i + 1])
-        // Set memory usage interval in seconds
-        if (memoryUsageInterval < 10) {
-            console.warn('Memory usage interval is too short. Setting to 10 seconds.')
-            memoryUsageInterval = 10
-        } else if (memoryUsageInterval > 300) {
-            console.warn('Memory usage interval is too long. Setting to 300 seconds.')
-            memoryUsageInterval = 300
-        }
-        i++
-    
-    } else if (arg === '-cl') { 
-        cleanDb = true
-
-    } else if (!arg.startsWith('-')) {
-        folders.push(path.resolve(arg))
     }
 }
 
-//set default db locations if not provided
-if (!dbPath) {
-    dbPath = path.join(baseDir, 'dicom_db')
-}
 
-// unknown mode
-if (mode !== 'full' && mode !== 'scan' && mode !== 'process') {
-    console.error('Invalid mode. Use "full", "scan" or "process".')
-    process.exit(1)
-}
-//cannot continue if no folders are provided in scan mode
-if (mode === 'scan' &&  folders.length === 0) {
-    console.error('Usage: node findDuplicatesInFolder.js <folder1> [folder2 ...] [-f <outputfile>] [-d] [-db <dbPath>] [-m <mode>]')
-    process.exit(1)
-}
-// output file is only supported in full or process mode
-if (mode === 'scan' && outputFile) {
-    console.warn('Output file is not supported in scan mode.')
-    outputFile = null
-}
-// on scan or full mode, remove the database if cleanDb is selected
-if (cleanDb && fs.existsSync(dbPath)) {
-    if(mode === 'process'){
-        console.warn('Clean database in process mode not alowed.')
-    
-    }else{
-        fs.rmSync(dbPath, { recursive: true, force: true })
-        console.log('Removed existing database:', dbPath)
-    }
-}
 
-// create the database or open it
-const db = open({
-    path: dbPath,
-    compression: true
-})
-
-// on process mode, check if the database exists
-if (mode === 'process' && !fs.existsSync(dbPath)) {
-    console.error('Database does not exist. Please run in scan mode first.')
-    process.exit(1)
-}
-// on process mode, folders are not needed
-if (mode === 'process' && folders.length > 0) {
-    console.warn('Folders are not needed in process mode. Using existing database.')
-    folders = []
-}
-// on process mode, deep is not supported
-if (mode === 'process' && deepMode) {
-    console.warn('Deep mode is not supported in process mode.')
-    deepMode = false
-}
-
-let startTime = Date.now()
+let startTime = null
 
 let totalFiles = 0
 let dicomCount = 0
@@ -154,6 +114,27 @@ let dicomCount = 0
 ;(async () => {
  // Start periodic memory logging
     let memInternal = null
+
+    if( interactiveMode) {
+        const config = await interactiveConfig()    
+        mode = config.mode
+        folders = config.folders
+        outputFile = config.outputFile
+        exportHashFilename = config.exportHashFilename
+        deepMode = config.deepMode
+        dbPath = config.dbPath
+        cleanDb = config.cleanDb
+        memoryLogging = config.memoryLogging
+        memoryUsageInterval = config.memoryUsageInterval
+    }
+
+    if(!validateAndProcessInputs()){
+        return process.exit(1)
+    }
+
+    // Start counting time here after the user has selected all options
+    startTime = Date.now()
+
     if (memoryLogging) {
         //clear previous memory log if exists
         const memLogPath = path.join(baseDir, 'memoryLog.csv')
@@ -214,6 +195,256 @@ let dicomCount = 0
 
 
 
+
+
+
+
+async function interactiveConfig() {
+    console.log(`
+    ██╗███╗   ███╗ █████╗  ██████╗ ███████╗    ██████╗ ██╗   ██╗██████╗ 
+    ██║████╗ ████║██╔══██╗██╔════╝ ██╔════╝    ██╔══██╗██║   ██║██╔══██╗
+    ██║██╔████╔██║███████║██║  ███╗█████╗      ██║  ██║██║   ██║██████╔╝
+    ██║██║╚██╔╝██║██╔══██║██║   ██║██╔══╝      ██║  ██║██║   ██║██╔═══╝ 
+    ██║██║ ╚═╝ ██║██║  ██║╚██████╔╝███████╗    ██████╔╝╚██████╔╝██║    ██╗
+    ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝     ╚════╝  ╚════╝  ╚═╝    ╚═╝
+
+     ██████╗██╗  ██╗███████╗ ██████╗██╗  ██╗   ████████╗ ██████╗  ██████╗ ██╗     
+    ██╔════╝██║  ██║██╔════╝██╔════╝██║██╔═╝   ╚══██╔══╝██╔═══██╗██╔═══██╗██║     
+    ██║     ███████║█████╗  ██║     ███╔═╝        ██║   ██║   ██║██║   ██║██║     
+    ██║     ██╔══██║██╔══╝  ██║     ██╔██╗        ██║   ██║   ██║██║   ██║██║     
+    ╚██████╗██║  ██║███████╗╚██████╗██║  ██╗      ██║   ╚██████╔╝╚██████╔╝███████╗
+     ╚═════╝╚═╝  ╚═╝╚══════╝ ╚═════╝╚═╝  ╚═╝      ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝
+                       -- image duplication check tool --
+                                Version: ${version}
+    `)
+    console.log(`
+    
+    This tool scans folders for DICOM files, indexes them, and groups duplicates based on their content.
+    It can also process existing databases to find and report duplicates.
+    or print a list of hashes for each image found in database
+
+    Modes:
+        Full    - Scan folders for DICOM files, index them, and process duplicates.
+        Scan    - Only scan and index DICOM files in folders (no duplicate grouping/output).
+        Process - Use an existing database to group and report duplicates (no scanning).
+
+    `)
+
+    // 1. Ask for mode
+    const mode = await prompts.select({
+        message: 'Select working mode:',
+        choices: [
+            { name: 'Full', value: 'full' },
+            { name: 'Scan', value: 'scan' },
+            { name: 'Process', value: 'process' }
+        ]
+    })
+
+    // 2. Ask for folders (only for full/scan)
+   let folders = []
+    if (mode === 'full' || mode === 'scan') {
+        while (true) {
+            console.log('\nCurrent folders:')
+            folders.forEach((f, i) => console.log(`  ${i + 1}. ${f}${i === folders.length - 1 ? '\n' : ''}`))
+            
+            const folderInput = await prompts.input({
+                message: 'Enter folder path or drag and drop folders (leave blank to finish), then press <enter>'
+            })
+
+            if (!folderInput.trim()) break
+            
+            const rawPaths = folderInput.match(/(?:[^\s\\]|\\.)+/g) || []
+            for (const raw of rawPaths) {
+                // Replace \  with space, trim, and resolve
+                const cleaned = path.resolve(raw.replace(/\\ /g, ' ').trim())
+                if (!fs.existsSync(cleaned) || !fs.statSync(cleaned).isDirectory()) {
+                    console.log(`❌ Folder does not exist or is not a directory: ${cleaned}`)
+                    continue
+                }
+                if (!folders.includes(cleaned)) {
+                    folders.push(cleaned)
+                } else {
+                    console.log('⚠️ Folder already added.')
+                }
+            }
+
+        }
+        if (folders.length === 0) {
+            console.log('No folders selected. Exiting.')
+            process.exit(1)
+        }
+    }
+
+    const availableOptions = [
+        { name: 'Save results to .json file', value: 'saveResults', disabled: mode === 'scan' },
+        { name: 'Export image hash list', value: 'exportImageHashList', disabled: mode === 'scan' },
+        { name: 'Deep mode (ignore files extensions)', value: 'deepMode', disabled: mode === 'process'},
+        { name: 'Clean database if exists', value: 'cleanDb', disabled: mode === 'process'},
+        { name: 'Log memory usage', value: 'memoryLogging' },
+    ]
+
+    const answer = await select({
+        message: 'Choose an option:',
+        multiple: true,
+        defaultValue: ['deepMode', 'cleanDb'],
+        options: availableOptions,
+    })
+
+
+    // 3. Output file (only for full/process)
+    let outputFile = null
+    if ( (mode === 'full' || mode === 'process') && answer.includes('saveResults')) {
+        outputFile = await prompts.input({
+            message: 'Please provide a filename to save the results (JSON):',
+            default: path.join(baseDir, 'duplicates.json'),
+        })
+    
+        if( !outputFile) {
+            outputFile = path.join(baseDir, 'duplicates.json')
+        }
+        // Ensure it has .json extension
+        if (!outputFile.endsWith('.json')) {
+            outputFile += '.json'
+        }
+        // Check if file already exists
+        if (fs.existsSync(outputFile)) {
+            const overwrite = await prompts.confirm({
+                message: `File ${outputFile} already exists. Overwrite?`,
+                default: false
+            })
+            if (!overwrite) {
+                outputFile = null
+            }
+        }
+    }
+
+    // 4. Export hash file (only for process/full)
+    let exportHashFilename = null
+    if( (mode === 'process' || mode === 'full') &&  answer.includes('exportImageHashList') ) {
+        exportHashFilename = await prompts.input({
+            message: 'Please provide a filename to export the list of hashes:',
+            default: path.join(baseDir, 'hashes.txt')
+        })
+        //default file name if not provided
+        if( !exportHashFilename) {
+            exportHashFilename = path.join(baseDir, 'hashes.txt')
+        }
+        // Ensure it has .txt extension
+        if (!exportHashFilename.endsWith('.txt')) {
+            exportHashFilename += '.txt'
+        }
+        // Check if file already exists
+        if (fs.existsSync(exportHashFilename)) {
+            const overwrite = await prompts.confirm({
+                message: `File ${exportHashFilename} already exists. Overwrite?`,
+                default: false
+            })
+            if (!overwrite) {
+                exportHashFilename = null
+            }
+        }
+    }
+
+    // 6. DB path (all modes)
+    let dbPath = await prompts.input({
+        message: 'please provide the path to the LMDB database directory:',
+        default: path.join(baseDir, 'dicom_db'),
+    })
+    if( !dbPath) {
+        dbPath = path.join(baseDir, 'dicom_db')
+    }
+
+    let memoryUsageInterval = 30
+    let memoryLogging = false
+    if( answer.includes('memoryLogging')) {
+        memoryUsageInterval = await prompts.number({
+            message: 'Memory logging interval (seconds):',
+            default: 30,
+            min: 5,
+            max: 300,
+            step: 1,
+            required: true
+        })
+        memoryLogging = true
+    }
+
+    // Return config object
+    return {
+        mode,
+        folders,
+        outputFile,
+        exportHashFilename,
+        deepMode,
+        dbPath,
+        cleanDb,
+        memoryLogging,
+        memoryUsageInterval
+    }
+}
+
+
+
+
+
+
+
+
+const validateAndProcessInputs = ()=>{
+
+    //set default db locations if not provided
+    if (!dbPath) {
+        dbPath = path.join(baseDir, 'dicom_db')
+    }
+
+    // unknown mode
+    if (mode !== 'full' && mode !== 'scan' && mode !== 'process') {
+        console.error('Invalid mode. Use "full", "scan" or "process".')
+        return false
+    }
+    //cannot continue if no folders are provided in scan mode
+    if (mode === 'scan' &&  folders.length === 0) {
+        console.error('Usage: node findDuplicatesInFolder.js <folder1> [folder2 ...] [-f <outputfile>] [-d] [-db <dbPath>] [-m <mode>]')
+        return false
+    }
+    // output file is only supported in full or process mode
+    if (mode === 'scan' && outputFile) {
+        console.warn('Output file is not supported in scan mode.')
+        outputFile = null
+    }
+    // on scan or full mode, remove the database if cleanDb is selected
+    if (cleanDb && fs.existsSync(dbPath)) {
+        if(mode === 'process'){
+            console.warn('Clean database in process mode not alowed.')
+        
+        }else{
+            fs.rmSync(dbPath, { recursive: true, force: true })
+            console.log('Removed existing database:', dbPath)
+        }
+    }
+
+    // create the database or open it
+    db = open({
+        path: dbPath,
+        compression: true
+    })
+
+    // on process mode, check if the database exists
+    if (mode === 'process' && !fs.existsSync(dbPath)) {
+        console.error('Database does not exist. Please run in scan mode first.')
+        return false
+    }
+    // on process mode, folders are not needed
+    if (mode === 'process' && folders.length > 0) {
+        console.warn('Folders are not needed in process mode. Using existing database.')
+        folders = []
+    }
+    // on process mode, deep is not supported
+    if (mode === 'process' && deepMode) {
+        console.warn('Deep mode is not supported in process mode.')
+        deepMode = false
+    }
+    return true
+}
 
 
 
