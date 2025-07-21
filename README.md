@@ -66,46 +66,53 @@ In all cases, Image Duplicate Check Tool successfully identified duplicates that
 
 ## ⚡ Usage
 
-### 1. **Basic Usage**
+### 1. **Interactive Mode (no arguments)**
 
-Scan a folder and print duplicate groups:
+If you run the tool without any arguments, it will launch in interactive mode.  
+You will be prompted to select the operation mode, add folders, and choose options (output file, export hashes, deep mode, clean database, memory logging, etc.) via a guided menu.
+
+```sh
+node findDuplicates.js
+```
+- Follow the prompts to configure your scan and processing.
+- All options are selectable interactively.
+
+### 2. **Argument Mode (CLI options)**
+
+You can also run the tool with command-line arguments to set folders and options directly:
+
+#### Scan a folder and print duplicate groups:
 ```sh
 node findDuplicates.js /path/to/folder
 ```
 
-### 2. **Multiple Folders**
-
+#### Multiple folders:
 ```sh
 node findDuplicates.js /folder1 /folder2 /folder3
 ```
 
-### 3. **Save Results to File**
-
+#### Save results to file:
 ```sh
 node findDuplicates.js /path/to/folder -f duplicates.json
 ```
 
-### 4. **Export Unique Hashes**
-
+#### Export unique hashes:
 ```sh
 node findDuplicates.js /path/to/folder -ex hashes.txt
 ```
 
-### 5. **Deep Mode (scan all files, not just .dcm/.dicom)**
-
+#### Deep mode (scan all files, not just .dcm/.dicom):
 ```sh
 node findDuplicates.js /path/to/folder -d
 ```
 
-### 6. **Memory Usage Logging**
-
+#### Memory usage logging:
 ```sh
 node findDuplicates.js /path/to/folder -mem 60
 ```
 *(Logs memory usage every 60 seconds to `memoryLog.csv`)*
 
-### 7. **Database Modes**
-
+#### Database modes:
 - **Scan only (index files, no duplicate search):**
     ```sh
     node findDuplicates.js /path/to/folder -m scan
@@ -115,11 +122,12 @@ node findDuplicates.js /path/to/folder -mem 60
     node findDuplicates.js -m process -db ./dicom_db
     ```
 
-### 8. **Clean Database**
-
+#### Clean database:
 ```sh
 node findDuplicates.js /path/to/folder -cl
 ```
+
+---
 
 ## 🛠️ Build Standalone Executables
 
