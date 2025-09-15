@@ -167,7 +167,7 @@ node findDuplicates.js /path/to/folder -cl
 | `-db <dbPath>`        | Path to LMDB database directory (default: `./dicom_db`)                                       |
 | `-cl`                 | Clean database if it exists (otherwise append to the database)                                |
 | `-ex <exportfile>`    | Export list of unique hashes to a text file (process mode only)                               |
-| `-mem <interval>`     | Memory usage logging interval in seconds (default: 30, min: 10, max: 300)                     |
+| `-mem <interval>`     | Memory usage logging interval in seconds (default: 30, min: 5, max: 300)                     |
 | `-h, --help`          | Show help message                                                                             |
 
 ---

@@ -14,7 +14,7 @@ let dbPath = null
 const { open } = require('lmdb')
 
 const version = '1.0.0' // Version of the tool, can be used for logging or display
-
+const executedFile = path.basename(__filename)
 
 const validExtensions = ['.dcm', '.dicom']
 
@@ -40,7 +40,7 @@ if(!interactiveMode){
 
         if (arg === '-h' || arg === '--help') {
             console.log(`
-    Usage: ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} <folder1> [folder2 ...] [options]
+    Usage: ${isPkg ? '' : 'node'} ${isPkg ? 'eucaim-image-duplication-check-tool' : executedFile} <folder1> [folder2 ...] [options]
 
     Options:
     -f <outputfile>   Output file for duplicate groups (JSON, only in full/process mode)
@@ -53,9 +53,9 @@ if(!interactiveMode){
     -h, --help        Show this help message
 
     Examples:
-    ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} /data/dicoms -m scan
-    ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} /data/dicoms -f duplicates.json
-    ${isPkg ? '' : 'node'} findDuplicates${isPkg ? '' : '.js'} -m process -db ./dicom_db
+    ${isPkg ? '' : 'node'} ${isPkg ? 'eucaim-image-duplication-check-tool' : executedFile} /data/dicoms -m scan
+    ${isPkg ? '' : 'node'} ${isPkg ? 'eucaim-image-duplication-check-tool' : executedFile} /data/dicoms -f duplicates.json
+    ${isPkg ? '' : 'node'} ${isPkg ? 'eucaim-image-duplication-check-tool' : executedFile} -m process -db ./dicom_db
             `)
             process.exit(0)
         } else if (arg === '-f' && process.argv[i + 1]) {
@@ -352,6 +352,11 @@ async function interactiveConfig() {
     })
     if( !dbPath) {
         dbPath = path.join(baseDir, 'dicom_db')
+    }
+
+    // 7. clear DB
+    if(answer.includes('cleanDb')){
+        cleanDb = true
     }
 
     let memoryUsageInterval = 30
