@@ -1,6 +1,6 @@
 # EUCAIM Image Duplication Check Tool
 # Build:  docker build -t eucaim-image-duplication-check-tool:1.0.0 .
-# Run:    see README.md "Docker" section
+# Run:    see README.md "Docker" section (CLI mode only)
 
 FROM node:18-bookworm-slim
 
@@ -22,6 +22,7 @@ COPY findDuplicates.js ./
 # Mount host DICOM data under /data and outputs under /work.
 WORKDIR /work
 ENV EUCAIM_BASE_DIR=/work
+ENV EUCAIM_DOCKER=1
 
 ENTRYPOINT ["node", "/app/findDuplicates.js"]
 CMD []

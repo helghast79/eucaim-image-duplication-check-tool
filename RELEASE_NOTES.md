@@ -12,34 +12,23 @@ Choose the executable that matches your operating system:
 
 ### 🐳 Docker (any OS with Docker)
 
-Build from source:
+CLI mode only (no interactive menus / drag-and-drop).
+
+Build (same `-t` tag replaces the previous local image):
 
 ```bash
 docker build -t eucaim-image-duplication-check-tool:1.0.0 .
 ```
 
-Run (mount your DICOM folder to `/data` and an output folder to `/work`):
+Run:
 
 ```bash
-mkdir -p output
-
 docker run --rm \
   -v "/absolute/path/to/dicoms:/data:ro" \
-  -v "$(pwd)/output:/work" \
+  -v "$(pwd):/work" \
   eucaim-image-duplication-check-tool:1.0.0 \
   /data -d -f /work/duplicates.json
 ```
-
-Interactive mode needs a TTY:
-
-```bash
-docker run --rm -it \
-  -v "/absolute/path/to/dicoms:/data" \
-  -v "$(pwd)/output:/work" \
-  eucaim-image-duplication-check-tool:1.0.0
-```
-
-Or use Compose: `docker compose run --rm find-duplicates /data -d -f /work/duplicates.json`
 
 ### 🚀 Quick Start
 

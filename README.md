@@ -131,7 +131,8 @@ node findDuplicates.js /path/to/folder -cl
 
 ## 🐳 Docker
 
-Requires [Docker](https://docs.docker.com/get-docker/) (Docker Compose optional).
+Requires [Docker](https://docs.docker.com/get-docker/).  
+**Docker supports CLI mode only** (interactive / drag-and-drop folders are not available inside a container).
 
 ### Build the image
 
@@ -139,69 +140,43 @@ Requires [Docker](https://docs.docker.com/get-docker/) (Docker Compose optional)
 docker build -t eucaim-image-duplication-check-tool:1.0.0 .
 ```
 
-### Volume layout
+Re-running this command with the same `-t` tag **replaces** the previous local image tag with the newly built one.
 
-| Host path | Container path | Purpose |
-|-----------|----------------|---------|
-| Your DICOM folder | `/data` | Input (mount read-only) |
-| Your results folder | `/work` | Outputs: `dicom_db/`, `duplicates.json`, logs |
+### Run
 
-Default database and logs are written under `/work` via `EUCAIM_BASE_DIR`.
-
-### Command-line mode
+Mount your DICOM folder to `/data` and an output folder to `/work`.  
+Container mount paths must be absolute (use `:/data`, not `:data`).
 
 ```sh
-mkdir -p output
-
 docker run --rm \
   -v "/absolute/path/to/dicoms:/data:ro" \
-  -v "$(pwd)/output:/work" \
+  -v "$(pwd):/work" \
   eucaim-image-duplication-check-tool:1.0.0 \
   /data -d -f /work/duplicates.json
 ```
+
+> If the host path has spaces, keep it inside quotes and do **not** insert `\ ` escapes inside the quotes.
 
 Scan then process (large datasets):
 
 ```sh
 docker run --rm \
   -v "/absolute/path/to/dicoms:/data:ro" \
-  -v "$(pwd)/output:/work" \
+  -v "$(pwd):/work" \
   eucaim-image-duplication-check-tool:1.0.0 \
   /data -m scan -d -cl
 
 docker run --rm \
-  -v "$(pwd)/output:/work" \
+  -v "$(pwd):/work" \
   eucaim-image-duplication-check-tool:1.0.0 \
   -m process -f /work/duplicates.json -ex /work/hashes.txt
 ```
 
-### Interactive mode
-
-Use `-it` so prompts work:
-
-```sh
-docker run --rm -it \
-  -v "/absolute/path/to/dicoms:/data" \
-  -v "$(pwd)/output:/work" \
-  eucaim-image-duplication-check-tool:1.0.0
-```
-
-When prompted for folders, enter container paths (e.g. `/data`).
-
 ### Docker Compose
 
 ```sh
-# Place DICOMs in ./data (or set INPUT_DIR) and results go to ./output (or OUTPUT_DIR)
-mkdir -p data output
-
-INPUT_DIR=./data OUTPUT_DIR=./output \
+INPUT_DIR="/absolute/path/to/dicoms" OUTPUT_DIR="$(pwd)" \
   docker compose run --rm find-duplicates /data -d -f /work/duplicates.json
-```
-
-Interactive:
-
-```sh
-docker compose run --rm find-duplicates
 ```
 
 All CLI options (`-f`, `-m`, `-d`, `-db`, `-cl`, `-ex`, `-mem`, `-h`) work the same as the native binary.
@@ -276,7 +251,10 @@ All CLI options (`-f`, `-m`, `-d`, `-db`, `-cl`, `-ex`, `-mem`, `-h`) work the s
 ## ❓ Troubleshooting & FAQ
 
 - **Q: How do I run this with Docker?**  
-A: Build with `docker build -t eucaim-image-duplication-check-tool:1.0.0 .`, then mount your DICOM folder to `/data` and an output folder to `/work`. See the [Docker](#-docker) section above.
+A: Build with `docker build -t eucaim-image-duplication-check-tool:1.0.0 .`, then mount your DICOM folder to `/data` and an output folder to `/work`, and pass CLI args (e.g. `/data -d -f /work/duplicates.json`). Docker is CLI-only. See the [Docker](#-docker) section above.
+
+- **Q: Why don’t my folder paths work inside Docker?**  
+A: Containers cannot see your host disks unless those paths are mounted with `-v`. The container side of the mount must be absolute (e.g. `:/data`, not `:data`).
 
 - **Q: The tool is slow or uses a lot of memory!**  
   A: Use memory logging (`-mem`) to monitor usage. For huge datasets, use `scan` and `process` modes separately.

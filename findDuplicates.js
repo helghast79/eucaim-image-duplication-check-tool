@@ -33,9 +33,26 @@ let memoryUsageInterval = 30 // seconds
 let exportHashFilename = null
 
 const interactiveMode = process.argv.length <= 2
+const isDocker = process.env.EUCAIM_DOCKER === '1'
 
+if (interactiveMode && isDocker) {
+    console.error(`
+Interactive mode is not available in Docker (host folders cannot be drag-and-dropped into the container).
 
-//user is using the arg mode
+Mount your DICOM folder and pass CLI arguments, for example:
+
+  docker run --rm \\
+    -v "/absolute/path/to/dicoms:/data:ro" \\
+    -v "$(pwd):/work" \\
+    eucaim-image-duplication-check-tool:1.0.0 \\
+    /data -d -f /work/duplicates.json
+
+Use -h for the full list of options.
+`)
+    process.exit(1)
+}
+
+// user is using the arg mode
 if(!interactiveMode){
 
     for (let i = 2; i < process.argv.length; i++) {
@@ -258,8 +275,10 @@ async function interactiveConfig() {
             
             const rawPaths = folderInput.match(/(?:[^\s\\]|\\.)+/g) || []
             for (const raw of rawPaths) {
-                // Replace \  with space, trim, and resolve
-                const cleaned = path.resolve(raw.replace(/\\ /g, ' ').trim())
+                // Replace \  with space, trim quotes, and resolve
+                const cleaned = path.resolve(
+                    raw.replace(/\\ /g, ' ').replace(/^['"]+|['"]+$/g, '').trim()
+                )
                 if (!fs.existsSync(cleaned) || !fs.statSync(cleaned).isDirectory()) {
                     console.log(`❌ Folder does not exist or is not a directory: ${cleaned}`)
                     continue
@@ -397,7 +416,7 @@ async function interactiveConfig() {
 
 
 
-const validateAndProcessInputs = ()=>{
+function validateAndProcessInputs() {
 
     //set default db locations if not provided
     if (!dbPath) {
