@@ -12,23 +12,7 @@ Choose the executable that matches your operating system:
 
 ### 🐳 Docker (any OS with Docker)
 
-CLI mode only (no interactive menus / drag-and-drop).
-
-Build (same `-t` tag replaces the previous local image):
-
-```bash
-docker build -t eucaim-image-duplication-check-tool:1.0.0 .
-```
-
-Run:
-
-```bash
-docker run --rm \
-  -v "/absolute/path/to/dicoms:/data:ro" \
-  -v "$(pwd):/work" \
-  eucaim-image-duplication-check-tool:1.0.0 \
-  /data -d -f /work/duplicates.json
-```
+CLI mode only. See **[DOCKER.md](DOCKER.md)** for build, usage examples, and options.
 
 ### 🚀 Quick Start
 

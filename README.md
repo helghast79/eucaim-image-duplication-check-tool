@@ -131,55 +131,7 @@ node findDuplicates.js /path/to/folder -cl
 
 ## 🐳 Docker
 
-Requires [Docker](https://docs.docker.com/get-docker/).  
-**Docker supports CLI mode only** (interactive / drag-and-drop folders are not available inside a container).
-
-### Build the image
-
-```sh
-docker build -t eucaim-image-duplication-check-tool:1.0.0 .
-```
-
-Re-running this command with the same `-t` tag **replaces** the previous local image tag with the newly built one.
-
-### Run
-
-Mount your DICOM folder to `/data` and an output folder to `/work`.  
-Container mount paths must be absolute (use `:/data`, not `:data`).
-
-```sh
-docker run --rm \
-  -v "/absolute/path/to/dicoms:/data:ro" \
-  -v "$(pwd):/work" \
-  eucaim-image-duplication-check-tool:1.0.0 \
-  /data -d -f /work/duplicates.json
-```
-
-> If the host path has spaces, keep it inside quotes and do **not** insert `\ ` escapes inside the quotes.
-
-Scan then process (large datasets):
-
-```sh
-docker run --rm \
-  -v "/absolute/path/to/dicoms:/data:ro" \
-  -v "$(pwd):/work" \
-  eucaim-image-duplication-check-tool:1.0.0 \
-  /data -m scan -d -cl
-
-docker run --rm \
-  -v "$(pwd):/work" \
-  eucaim-image-duplication-check-tool:1.0.0 \
-  -m process -f /work/duplicates.json -ex /work/hashes.txt
-```
-
-### Docker Compose
-
-```sh
-INPUT_DIR="/absolute/path/to/dicoms" OUTPUT_DIR="$(pwd)" \
-  docker compose run --rm find-duplicates /data -d -f /work/duplicates.json
-```
-
-All CLI options (`-f`, `-m`, `-d`, `-db`, `-cl`, `-ex`, `-mem`, `-h`) work the same as the native binary.
+See **[DOCKER.md](DOCKER.md)** for build and run instructions (CLI mode only).
 
 ---
 
@@ -251,10 +203,10 @@ All CLI options (`-f`, `-m`, `-d`, `-db`, `-cl`, `-ex`, `-mem`, `-h`) work the s
 ## ❓ Troubleshooting & FAQ
 
 - **Q: How do I run this with Docker?**  
-A: Build with `docker build -t eucaim-image-duplication-check-tool:1.0.0 .`, then mount your DICOM folder to `/data` and an output folder to `/work`, and pass CLI args (e.g. `/data -d -f /work/duplicates.json`). Docker is CLI-only. See the [Docker](#-docker) section above.
+A: See [DOCKER.md](DOCKER.md).
 
 - **Q: Why don’t my folder paths work inside Docker?**  
-A: Containers cannot see your host disks unless those paths are mounted with `-v`. The container side of the mount must be absolute (e.g. `:/data`, not `:data`).
+A: Containers cannot see your host disks unless those paths are mounted with `-v`. The container side of the mount must be absolute (e.g. `:/data`, not `:data`). See [DOCKER.md](DOCKER.md).
 
 - **Q: The tool is slow or uses a lot of memory!**  
   A: Use memory logging (`-mem`) to monitor usage. For huge datasets, use `scan` and `process` modes separately.
