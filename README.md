@@ -32,14 +32,14 @@ In all cases, Image Duplicate Check Tool successfully identified duplicates that
 - **Efficient storage** using LMDB for large datasets
 - **Progress bars** and optional memory usage logging
 - **Exports**: duplicate groups (JSON), unique hashes (TXT), error logs (TXT)
-- **Cross-platform**: Node.js or standalone binaries (via `pkg`)
+- **Cross-platform**: Node.js, standalone binaries (via `pkg`), or Docker
 
 ---
 
 ## 📦 Prerequisites
 
-- [Node.js](https://nodejs.org/) (v16 or newer recommended)
-- [npm](https://www.npmjs.com/)
+- [Node.js](https://nodejs.org/) (v16 or newer recommended) **or** [Docker](https://docs.docker.com/get-docker/)
+- [npm](https://www.npmjs.com/) (for local Node installs)
 - For standalone binaries: [pkg](https://github.com/vercel/pkg)
 
 ---
@@ -129,6 +129,85 @@ node findDuplicates.js /path/to/folder -cl
 
 ---
 
+## 🐳 Docker
+
+Requires [Docker](https://docs.docker.com/get-docker/) (Docker Compose optional).
+
+### Build the image
+
+```sh
+docker build -t eucaim-image-duplication-check-tool:1.0.0 .
+```
+
+### Volume layout
+
+| Host path | Container path | Purpose |
+|-----------|----------------|---------|
+| Your DICOM folder | `/data` | Input (mount read-only) |
+| Your results folder | `/work` | Outputs: `dicom_db/`, `duplicates.json`, logs |
+
+Default database and logs are written under `/work` via `EUCAIM_BASE_DIR`.
+
+### Command-line mode
+
+```sh
+mkdir -p output
+
+docker run --rm \
+  -v "/absolute/path/to/dicoms:/data:ro" \
+  -v "$(pwd)/output:/work" \
+  eucaim-image-duplication-check-tool:1.0.0 \
+  /data -d -f /work/duplicates.json
+```
+
+Scan then process (large datasets):
+
+```sh
+docker run --rm \
+  -v "/absolute/path/to/dicoms:/data:ro" \
+  -v "$(pwd)/output:/work" \
+  eucaim-image-duplication-check-tool:1.0.0 \
+  /data -m scan -d -cl
+
+docker run --rm \
+  -v "$(pwd)/output:/work" \
+  eucaim-image-duplication-check-tool:1.0.0 \
+  -m process -f /work/duplicates.json -ex /work/hashes.txt
+```
+
+### Interactive mode
+
+Use `-it` so prompts work:
+
+```sh
+docker run --rm -it \
+  -v "/absolute/path/to/dicoms:/data" \
+  -v "$(pwd)/output:/work" \
+  eucaim-image-duplication-check-tool:1.0.0
+```
+
+When prompted for folders, enter container paths (e.g. `/data`).
+
+### Docker Compose
+
+```sh
+# Place DICOMs in ./data (or set INPUT_DIR) and results go to ./output (or OUTPUT_DIR)
+mkdir -p data output
+
+INPUT_DIR=./data OUTPUT_DIR=./output \
+  docker compose run --rm find-duplicates /data -d -f /work/duplicates.json
+```
+
+Interactive:
+
+```sh
+docker compose run --rm find-duplicates
+```
+
+All CLI options (`-f`, `-m`, `-d`, `-db`, `-cl`, `-ex`, `-mem`, `-h`) work the same as the native binary.
+
+---
+
 ## 🛠️ Build Standalone Executables
 
 - **Install `pkg` globally:**
@@ -195,6 +274,9 @@ node findDuplicates.js /path/to/folder -cl
 ---
 
 ## ❓ Troubleshooting & FAQ
+
+- **Q: How do I run this with Docker?**  
+A: Build with `docker build -t eucaim-image-duplication-check-tool:1.0.0 .`, then mount your DICOM folder to `/data` and an output folder to `/work`. See the [Docker](#-docker) section above.
 
 - **Q: The tool is slow or uses a lot of memory!**  
   A: Use memory logging (`-mem`) to monitor usage. For huge datasets, use `scan` and `process` modes separately.

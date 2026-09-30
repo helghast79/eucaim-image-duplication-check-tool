@@ -10,6 +10,37 @@ Choose the executable that matches your operating system:
 - **Linux**: `eucaim-image-duplication-check-tool-linux`
 - **Windows**: `eucaim-image-duplication-check-tool-win.exe`
 
+### 🐳 Docker (any OS with Docker)
+
+Build from source:
+
+```bash
+docker build -t eucaim-image-duplication-check-tool:1.0.0 .
+```
+
+Run (mount your DICOM folder to `/data` and an output folder to `/work`):
+
+```bash
+mkdir -p output
+
+docker run --rm \
+  -v "/absolute/path/to/dicoms:/data:ro" \
+  -v "$(pwd)/output:/work" \
+  eucaim-image-duplication-check-tool:1.0.0 \
+  /data -d -f /work/duplicates.json
+```
+
+Interactive mode needs a TTY:
+
+```bash
+docker run --rm -it \
+  -v "/absolute/path/to/dicoms:/data" \
+  -v "$(pwd)/output:/work" \
+  eucaim-image-duplication-check-tool:1.0.0
+```
+
+Or use Compose: `docker compose run --rm find-duplicates /data -d -f /work/duplicates.json`
+
 ### 🚀 Quick Start
 
 #### 1. Make the Executable Runable (Linux/macOS)
@@ -106,7 +137,7 @@ The tool creates the following files in the current directory:
 - **No file modifications**: This tool **does not modify, change, or delete** your DICOM files. It only reads them and creates output files.
 - **Database location**: By default, the tool creates a `dicom_db` folder in the same directory as the executable. Use `-db` to specify a different location.
 - **Permissions**: Ensure you have read permissions for the folders you want to scan.
-- **Cross-platform**: Each executable is OS-specific. Use the macOS version on macOS, Linux version on Linux, and Windows version on Windows.
+- **Cross-platform**: Each executable is OS-specific. Use the macOS version on macOS, Linux version on Linux, and Windows version on Windows. For a single image that runs anywhere Docker is available, use the Docker build instead.
 
 ### 🎯 What This Tool Does
 

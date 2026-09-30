@@ -5,7 +5,9 @@
   "main": "findDuplicates.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "download-lmdb-prebuilds": "download-lmdb-prebuilds"
+    "download-lmdb-prebuilds": "download-lmdb-prebuilds",
+    "docker:build": "docker build -t eucaim-image-duplication-check-tool:1.0.0 .",
+    "docker:help": "docker run --rm eucaim-image-duplication-check-tool:1.0.0 -h"
   },
   "keywords": [
     "Dicom",

@@ -9,7 +9,10 @@ const prompts = require('@inquirer/prompts')
 const { select } = require('inquirer-select-pro')
 
 const isPkg = typeof process.pkg !== 'undefined'
-const baseDir = isPkg ? path.dirname(process.execPath) : __dirname
+// EUCAIM_BASE_DIR lets Docker (and similar) redirect DB/logs/default outputs to a mounted workdir
+const baseDir = process.env.EUCAIM_BASE_DIR
+    ? path.resolve(process.env.EUCAIM_BASE_DIR)
+    : (isPkg ? path.dirname(process.execPath) : __dirname)
 let dbPath = null
 const { open } = require('lmdb')
 

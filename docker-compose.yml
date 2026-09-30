@@ -1,0 +1,23 @@
+# Convenience wrapper for the EUCAIM Image Duplication Check Tool.
+#
+# Example:
+#   INPUT_DIR=./my-dicoms OUTPUT_DIR=./results \
+#     docker compose run --rm find-duplicates /data -d -f /work/duplicates.json
+#
+# Interactive mode (TTY required):
+#   docker compose run --rm find-duplicates
+
+services:
+  find-duplicates:
+    build: .
+    image: eucaim-image-duplication-check-tool:1.0.0
+    volumes:
+      # Read-only DICOM input (host path → /data in the container)
+      - ${INPUT_DIR:-./data}:/data:ro
+      # Writable outputs: dicom_db, duplicates.json, logs, etc.
+      - ${OUTPUT_DIR:-./output}:/work
+    working_dir: /work
+    # Forward all CLI args after the service name
+    # e.g. docker compose run --rm find-duplicates /data -d -f /work/duplicates.json
+    stdin_open: true
+    tty: true
